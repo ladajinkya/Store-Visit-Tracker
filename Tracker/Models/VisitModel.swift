@@ -7,28 +7,15 @@
 
 import Foundation
 import SwiftData
-protocol VisitAPIProtocol {
 
-    func syncVisit(_ visit: Visit) async throws
-}
-final class MockVisitAPI: VisitAPIProtocol {
 
-    func syncVisit(_ visit: Visit) async throws {
 
-        try await Task.sleep(
-            nanoseconds: 1_000_000_000
-        )
 
-        // Simulate network failure
-        let success = Bool.random()
 
-        guard success else {
-            throw URLError(.networkConnectionLost)
-        }
 
-        print("Visit synced: \(visit.shopName)")
-    }
-}
+
+
+
 @Model
 final class Visit {
 
@@ -47,6 +34,10 @@ final class Visit {
 
     var lastSyncAttempt: Date?
 
+    var nextRetryAt: Date?
+
+    var lastSyncError: String?
+
     init(
         shopName: String,
         outcome: String,
@@ -56,9 +47,20 @@ final class Visit {
         self.shopName = shopName
         self.outcome = outcome
         self.note = note
+
         self.visitDate = Date()
-        self.syncStatus = "pending"
+
+        self.syncStatus = SyncStatus.pending.rawValue
+
         self.retryCount = 0
+
         self.lastSyncAttempt = nil
+        self.nextRetryAt = nil
+        self.lastSyncError = nil
     }
 }
+
+
+import Foundation
+
+

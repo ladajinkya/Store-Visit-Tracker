@@ -7,46 +7,74 @@
 
 import Foundation
 import SwiftData
+import Combine
 
 @MainActor
 final class VisitListViewModel: ObservableObject {
 
     @Published var visits: [Visit] = []
 
-    func fetchTodayVisits(
-        context: ModelContext
-    ) {
+    private var repository: VisitRepository?
+    private var syncService: SyncService?
 
-        let calendar = Calendar.current
-        let startOfDay = calendar.startOfDay(
-            for: Date()
-        )
+    private let api = MockVisitAPI()
 
-        guard let endOfDay = calendar.date(
-            byAdding: .day,
-            value: 1,
-            to: startOfDay
-        ) else {
+    func configure(context: ModelContext) {
+
+        guard syncService == nil else {
             return
         }
 
-        let descriptor = FetchDescriptor<Visit>(
-            predicate: #Predicate {
-                $0.visitDate >= startOfDay &&
-                $0.visitDate < endOfDay
-            },
-            sortBy: [
-                SortDescriptor(
-                    \Visit.visitDate,
-                    order: .reverse
-                )
-            ]
+        let repository = VisitRepository(
+            context: context
         )
 
+        self.repository = repository
+
+        self.syncService = SyncService(
+            repository: repository,
+            api: api
+        )
+    }
+    func refresh() {
         do {
-            visits = try context.fetch(descriptor)
+            let allVisits = try repository?.fetchVisits() ?? []
+
+            print("Total visits in database: \(allVisits.count)")
+
+            visits = allVisits
+
         } catch {
-            print("Failed to fetch visits: \(error)")
+            print("Unable to refresh visits: \(error)")
         }
+    }
+//    func refresh() {
+//
+//        do {
+//
+//            let allVisits = try repository?.fetchVisits() ?? []
+//
+//            visits = allVisits.filter {
+//                Calendar.current.isDateInToday($0.visitDate)
+//            }
+//
+//        } catch {
+//
+//            print("Unable to refresh visits: \(error)")
+//        }
+//    }
+
+    func synchronize() async {
+
+        await syncService?.syncEligibleVisits()
+
+        refresh()
+    }
+
+    func retryVisit(id: UUID) async {
+
+        await syncService?.retryVisit(id: id)
+
+        refresh()
     }
 }

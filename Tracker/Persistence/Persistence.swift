@@ -12,18 +12,28 @@ import SwiftData
 final class PersistenceController {
 
     static let shared = PersistenceController()
-
+    
     let container: ModelContainer
 
     private init() {
 
+        let schema = Schema([
+            Visit.self
+        ])
+
+        let configuration = ModelConfiguration(
+            schema: schema,
+            isStoredInMemoryOnly: false
+        )
+
         do {
             container = try ModelContainer(
-                for: Visit.self
+                for: schema,
+                configurations: [configuration]
             )
         } catch {
             fatalError(
-                "Failed to initialize SwiftData: \(error)"
+                "Could not create ModelContainer: \(error)"
             )
         }
     }

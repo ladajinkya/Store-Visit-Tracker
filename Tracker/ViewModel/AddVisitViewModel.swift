@@ -7,6 +7,7 @@
 
 import Foundation
 import SwiftData
+import Combine
 
 @MainActor
 final class AddVisitViewModel: ObservableObject {
@@ -21,30 +22,35 @@ final class AddVisitViewModel: ObservableObject {
         context: ModelContext
     ) -> Bool {
 
-        let trimmedShopName = shopName.trimmingCharacters(
+        let name = shopName.trimmingCharacters(
             in: .whitespacesAndNewlines
         )
 
-        guard !trimmedShopName.isEmpty else {
+        guard !name.isEmpty else {
+
             errorMessage = "Please enter shop name."
             return false
         }
 
-        let visit = Visit(
-            shopName: trimmedShopName,
-            outcome: outcome.rawValue,
-            note: note.trimmingCharacters(
-                in: .whitespacesAndNewlines
-            )
-        )
-
-        context.insert(visit)
-
         do {
-            try context.save()
+
+            let repository = VisitRepository(
+                context: context
+            )
+
+            _ = try repository.saveVisit(
+                shopName: name,
+                outcome: outcome.rawValue,
+                note: note.trimmingCharacters(
+                    in: .whitespacesAndNewlines
+                )
+            )
+
             return true
+
         } catch {
-            errorMessage = "Unable to save visit: \(error.localizedDescription)"
+
+            errorMessage = error.localizedDescription
             return false
         }
     }
